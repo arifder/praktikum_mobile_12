@@ -144,6 +144,15 @@ class BarangApi {
       body: {'kode': kode, 'nama': nama, 'stok': stok},
     );
   }
+
+  Future<void> ubahStok(Barang barang, int stok) async {
+    await rest.request(
+      barangApiUrl,
+      'PATCH',
+      id: barang.id,
+      body: {'stok': stok},
+    );
+  }
 }
 
 class MahasiswaApi {
@@ -166,6 +175,15 @@ class MahasiswaApi {
 
   Future<void> ubah(Mahasiswa mhs, Map<String, dynamic> payload) async {
     await rest.request(mahasiswaApiUrl, 'PUT', id: mhs.id, body: payload);
+  }
+
+  Future<void> ubahAngkatan(Mahasiswa mhs, int angkatan) async {
+    await rest.request(
+      mahasiswaApiUrl,
+      'PATCH',
+      id: mhs.id,
+      body: {'angkatan': angkatan},
+    );
   }
 }
 
@@ -328,6 +346,10 @@ class _BarangPageState extends State<BarangPage> {
     );
   }
 
+  Future<void> tambahSatuStok(Barang barang) async {
+    await aksi(() => api.ubahStok(barang, barang.stok + 1));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -378,10 +400,20 @@ class _BarangPageState extends State<BarangPage> {
                         child: ListTile(
                           title: Text(b.nama),
                           subtitle: Text('${b.kode} | Stok: ${b.stok}'),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.edit),
-                            tooltip: 'Edit',
-                            onPressed: () => bukaForm(barang: b),
+                          trailing: Wrap(
+                            spacing: 1,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.edit),
+                                tooltip: 'Edit',
+                                onPressed: () => bukaForm(barang: b),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.add_circle_outline),
+                                tooltip: 'Tambah stok',
+                                onPressed: () => tambahSatuStok(b),
+                              ),
+                            ],
                           ),
                         ),
                       );
@@ -538,6 +570,10 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
     await aksi(() => mhs == null ? api.tambah(hasil) : api.ubah(mhs, hasil));
   }
 
+  Future<void> tambahSatuAngkatan(Mahasiswa mhs) async {
+    await aksi(() => api.ubahAngkatan(mhs, mhs.angkatan + 1));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -595,10 +631,20 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
                             '${m.prodi} - ${m.fakultas}\nAngkatan: ${m.angkatan}',
                           ),
                           isThreeLine: true,
-                          trailing: IconButton(
-                            icon: const Icon(Icons.edit),
-                            tooltip: 'Edit',
-                            onPressed: () => bukaForm(mhs: m),
+                          trailing: Wrap(
+                            spacing: 1,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.edit),
+                                tooltip: 'Edit',
+                                onPressed: () => bukaForm(mhs: m),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.add_circle_outline),
+                                tooltip: 'Angkatan +1 (PATCH)',
+                                onPressed: () => tambahSatuAngkatan(m),
+                              ),
+                            ],
                           ),
                         ),
                       );
