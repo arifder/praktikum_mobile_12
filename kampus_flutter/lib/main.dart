@@ -153,6 +153,10 @@ class BarangApi {
       body: {'stok': stok},
     );
   }
+
+  Future<void> hapus(Barang barang) async {
+    await rest.request(barangApiUrl, 'DELETE', id: barang.id);
+  }
 }
 
 class MahasiswaApi {
@@ -184,6 +188,10 @@ class MahasiswaApi {
       id: mhs.id,
       body: {'angkatan': angkatan},
     );
+  }
+
+  Future<void> hapus(Mahasiswa mhs) async {
+    await rest.request(mahasiswaApiUrl, 'DELETE', id: mhs.id);
   }
 }
 
@@ -350,6 +358,27 @@ class _BarangPageState extends State<BarangPage> {
     await aksi(() => api.ubahStok(barang, barang.stok + 1));
   }
 
+  Future<void> konfirmasiHapus(Barang barang) async {
+    final setuju = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Hapus barang?'),
+        content: Text('Hapus ${barang.nama}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (setuju == true) await aksi(() => api.hapus(barang));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -412,6 +441,11 @@ class _BarangPageState extends State<BarangPage> {
                                 icon: const Icon(Icons.add_circle_outline),
                                 tooltip: 'Tambah stok',
                                 onPressed: () => tambahSatuStok(b),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline),
+                                tooltip: 'Hapus',
+                                onPressed: () => konfirmasiHapus(b),
                               ),
                             ],
                           ),
@@ -574,6 +608,53 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
     await aksi(() => api.ubahAngkatan(mhs, mhs.angkatan + 1));
   }
 
+  Future<void> konfirmasiHapus(Mahasiswa mhs) async {
+    final setuju = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Hapus mahasiswa?'),
+        content: Text('Hapus ${mhs.nama} (${mhs.nim})?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (setuju == true) await aksi(() => api.hapus(mhs));
+  }
+
+  void lihatDetail(Mahasiswa m) {
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(m.nama),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FotoMahasiswa(fotoUrl: m.fotoUrl, nama: m.nama, size: 110),
+            const SizedBox(height: 12),
+            Text('NIM: ${m.nim}'),
+            Text('Prodi: ${m.prodi}'),
+            Text('Fakultas: ${m.fakultas}'),
+            Text('Angkatan: ${m.angkatan}'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -622,6 +703,7 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
                       final m = daftar[i];
                       return Card(
                         child: ListTile(
+                          onTap: () => lihatDetail(m),
                           leading: FotoMahasiswa(
                             fotoUrl: m.fotoUrl,
                             nama: m.nama,
@@ -643,6 +725,11 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
                                 icon: const Icon(Icons.add_circle_outline),
                                 tooltip: 'Angkatan +1 (PATCH)',
                                 onPressed: () => tambahSatuAngkatan(m),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline),
+                                tooltip: 'Hapus',
+                                onPressed: () => konfirmasiHapus(m),
                               ),
                             ],
                           ),
