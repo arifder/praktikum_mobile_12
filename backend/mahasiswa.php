@@ -174,6 +174,17 @@ try {
         }
         jawab(200, $row);
     }
+    if ($method === 'DELETE') {
+        if ($id === null) {
+            jawab(400, ['error' => 'DELETE membutuhkan id']);
+        }
+        $stmt = $pdo->prepare('DELETE FROM mahasiswa WHERE id=?');
+        $stmt->execute([$id]);
+        if ($stmt->rowCount() === 0) {
+            jawab(404, ['error' => 'Mahasiswa tidak ditemukan']);
+        }
+        jawab(204);
+    }
     jawab(405, ['error' => 'Method tidak didukung']);
 } catch (PDOException $e) {
     if (($e->errorInfo[1] ?? null) === 1062) {
