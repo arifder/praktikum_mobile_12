@@ -142,6 +142,21 @@ try {
         $stmt->execute([$d['nim'], $d['nama'], $d['prodi'], $d['fakultas'], $d['angkatan'], $d['foto_url']]);
         jawab(201, ['id' => (int) $pdo->lastInsertId(), ...$d]);
     }
+    if ($method === 'PUT') {
+        if ($id === null) {
+            jawab(400, ['error' => 'PUT membutuhkan id']);
+        }
+        $d = validasi(bodyJson(), true);
+        $stmt = $pdo->prepare('UPDATE mahasiswa SET nim=?, nama=?, prodi=?, fakultas=?, angkatan=?, foto_url=? WHERE id=?');
+        $stmt->execute([$d['nim'], $d['nama'], $d['prodi'], $d['fakultas'], $d['angkatan'], $d['foto_url'], $id]);
+        $check = $pdo->prepare("SELECT {$kolom} FROM mahasiswa WHERE id=?");
+        $check->execute([$id]);
+        $row = $check->fetch();
+        if (!$row) {
+            jawab(404, ['error' => 'Mahasiswa tidak ditemukan']);
+        }
+        jawab(200, $row);
+    }
     jawab(405, ['error' => 'Method tidak didukung']);
 } catch (PDOException $e) {
     if (($e->errorInfo[1] ?? null) === 1062) {
