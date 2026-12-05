@@ -135,6 +135,15 @@ class BarangApi {
       body: {'kode': kode, 'nama': nama, 'stok': stok},
     );
   }
+
+  Future<void> ubah(Barang barang, String kode, String nama, int stok) async {
+    await rest.request(
+      barangApiUrl,
+      'PUT',
+      id: barang.id,
+      body: {'kode': kode, 'nama': nama, 'stok': stok},
+    );
+  }
 }
 
 class MahasiswaApi {
@@ -153,6 +162,10 @@ class MahasiswaApi {
 
   Future<void> tambah(Map<String, dynamic> payload) async {
     await rest.request(mahasiswaApiUrl, 'POST', body: payload);
+  }
+
+  Future<void> ubah(Mahasiswa mhs, Map<String, dynamic> payload) async {
+    await rest.request(mahasiswaApiUrl, 'PUT', id: mhs.id, body: payload);
   }
 }
 
@@ -293,18 +306,25 @@ class _BarangPageState extends State<BarangPage> {
     }
   }
 
-  Future<void> bukaForm() async {
+  Future<void> bukaForm({Barang? barang}) async {
     final hasil = await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(builder: (_) => const BarangFormPage()),
+      MaterialPageRoute(builder: (_) => BarangFormPage(barang: barang)),
     );
     if (hasil == null || !mounted) return;
     await aksi(
-      () => api.tambah(
-        hasil['kode'] as String,
-        hasil['nama'] as String,
-        hasil['stok'] as int,
-      ),
+      () => barang == null
+          ? api.tambah(
+              hasil['kode'] as String,
+              hasil['nama'] as String,
+              hasil['stok'] as int,
+            )
+          : api.ubah(
+              barang,
+              hasil['kode'] as String,
+              hasil['nama'] as String,
+              hasil['stok'] as int,
+            ),
     );
   }
 
@@ -358,6 +378,11 @@ class _BarangPageState extends State<BarangPage> {
                         child: ListTile(
                           title: Text(b.nama),
                           subtitle: Text('${b.kode} | Stok: ${b.stok}'),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.edit),
+                            tooltip: 'Edit',
+                            onPressed: () => bukaForm(barang: b),
+                          ),
                         ),
                       );
                     },
@@ -366,7 +391,7 @@ class _BarangPageState extends State<BarangPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: bukaForm,
+        onPressed: () => bukaForm(),
         child: const Icon(Icons.add),
       ),
     );
@@ -374,16 +399,25 @@ class _BarangPageState extends State<BarangPage> {
 }
 
 class BarangFormPage extends StatefulWidget {
-  const BarangFormPage({super.key});
+  final Barang? barang;
+  const BarangFormPage({super.key, this.barang});
   @override
   State<BarangFormPage> createState() => _BarangFormPageState();
 }
 
 class _BarangFormPageState extends State<BarangFormPage> {
   final formKey = GlobalKey<FormState>();
-  final kode = TextEditingController();
-  final nama = TextEditingController();
-  final stok = TextEditingController(text: '0');
+  late final TextEditingController kode;
+  late final TextEditingController nama;
+  late final TextEditingController stok;
+
+  @override
+  void initState() {
+    super.initState();
+    kode = TextEditingController(text: widget.barang?.kode ?? '');
+    nama = TextEditingController(text: widget.barang?.nama ?? '');
+    stok = TextEditingController(text: widget.barang?.stok.toString() ?? '0');
+  }
 
   @override
   void dispose() {
@@ -395,7 +429,9 @@ class _BarangFormPageState extends State<BarangFormPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Tambah Barang')),
+    appBar: AppBar(
+      title: Text(widget.barang == null ? 'Tambah Barang' : 'Edit Barang'),
+    ),
     body: Form(
       key: formKey,
       child: ListView(
@@ -493,13 +529,13 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
     }
   }
 
-  Future<void> bukaForm() async {
+  Future<void> bukaForm({Mahasiswa? mhs}) async {
     final hasil = await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(builder: (_) => const MahasiswaFormPage()),
+      MaterialPageRoute(builder: (_) => MahasiswaFormPage(mahasiswa: mhs)),
     );
     if (hasil == null || !mounted) return;
-    await aksi(() => api.tambah(hasil));
+    await aksi(() => mhs == null ? api.tambah(hasil) : api.ubah(mhs, hasil));
   }
 
   @override
@@ -559,6 +595,11 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
                             '${m.prodi} - ${m.fakultas}\nAngkatan: ${m.angkatan}',
                           ),
                           isThreeLine: true,
+                          trailing: IconButton(
+                            icon: const Icon(Icons.edit),
+                            tooltip: 'Edit',
+                            onPressed: () => bukaForm(mhs: m),
+                          ),
                         ),
                       );
                     },
@@ -567,7 +608,7 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: bukaForm,
+        onPressed: () => bukaForm(),
         child: const Icon(Icons.add),
       ),
     );
@@ -575,19 +616,33 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
 }
 
 class MahasiswaFormPage extends StatefulWidget {
-  const MahasiswaFormPage({super.key});
+  final Mahasiswa? mahasiswa;
+  const MahasiswaFormPage({super.key, this.mahasiswa});
   @override
   State<MahasiswaFormPage> createState() => _MahasiswaFormPageState();
 }
 
 class _MahasiswaFormPageState extends State<MahasiswaFormPage> {
   final formKey = GlobalKey<FormState>();
-  final nim = TextEditingController();
-  final nama = TextEditingController();
-  final prodi = TextEditingController();
-  final fakultas = TextEditingController();
-  final angkatan = TextEditingController(text: '2024');
-  final fotoUrl = TextEditingController();
+  late final TextEditingController nim;
+  late final TextEditingController nama;
+  late final TextEditingController prodi;
+  late final TextEditingController fakultas;
+  late final TextEditingController angkatan;
+  late final TextEditingController fotoUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    nim = TextEditingController(text: widget.mahasiswa?.nim ?? '');
+    nama = TextEditingController(text: widget.mahasiswa?.nama ?? '');
+    prodi = TextEditingController(text: widget.mahasiswa?.prodi ?? '');
+    fakultas = TextEditingController(text: widget.mahasiswa?.fakultas ?? '');
+    angkatan = TextEditingController(
+      text: widget.mahasiswa?.angkatan.toString() ?? '2024',
+    );
+    fotoUrl = TextEditingController(text: widget.mahasiswa?.fotoUrl ?? '');
+  }
 
   @override
   void dispose() {
@@ -614,7 +669,11 @@ class _MahasiswaFormPageState extends State<MahasiswaFormPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Tambah Mahasiswa')),
+    appBar: AppBar(
+      title: Text(
+        widget.mahasiswa == null ? 'Tambah Mahasiswa' : 'Edit Mahasiswa',
+      ),
+    ),
     body: Form(
       key: formKey,
       child: ListView(
