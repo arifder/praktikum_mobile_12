@@ -127,6 +127,14 @@ class BarangApi {
     if (data is! List) throw ApiException('Format daftar tidak sesuai');
     return data.map((x) => Barang.fromJson(x as Map<String, dynamic>)).toList();
   }
+
+  Future<void> tambah(String kode, String nama, int stok) async {
+    await rest.request(
+      barangApiUrl,
+      'POST',
+      body: {'kode': kode, 'nama': nama, 'stok': stok},
+    );
+  }
 }
 
 class MahasiswaApi {
@@ -141,6 +149,10 @@ class MahasiswaApi {
     return data
         .map((x) => Mahasiswa.fromJson(x as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<void> tambah(Map<String, dynamic> payload) async {
+    await rest.request(mahasiswaApiUrl, 'POST', body: payload);
   }
 }
 
@@ -270,6 +282,32 @@ class _BarangPageState extends State<BarangPage> {
     }
   }
 
+  Future<void> aksi(Future<void> Function() fn) async {
+    try {
+      await fn();
+      if (!mounted) return;
+      await muat();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> bukaForm() async {
+    final hasil = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(builder: (_) => const BarangFormPage()),
+    );
+    if (hasil == null || !mounted) return;
+    await aksi(
+      () => api.tambah(
+        hasil['kode'] as String,
+        hasil['nama'] as String,
+        hasil['stok'] as int,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -327,8 +365,78 @@ class _BarangPageState extends State<BarangPage> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: bukaForm,
+        child: const Icon(Icons.add),
+      ),
     );
   }
+}
+
+class BarangFormPage extends StatefulWidget {
+  const BarangFormPage({super.key});
+  @override
+  State<BarangFormPage> createState() => _BarangFormPageState();
+}
+
+class _BarangFormPageState extends State<BarangFormPage> {
+  final formKey = GlobalKey<FormState>();
+  final kode = TextEditingController();
+  final nama = TextEditingController();
+  final stok = TextEditingController(text: '0');
+
+  @override
+  void dispose() {
+    kode.dispose();
+    nama.dispose();
+    stok.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Tambah Barang')),
+    body: Form(
+      key: formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextFormField(
+            controller: kode,
+            decoration: const InputDecoration(labelText: 'Kode'),
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? 'Kode wajib diisi' : null,
+          ),
+          TextFormField(
+            controller: nama,
+            decoration: const InputDecoration(labelText: 'Nama'),
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? 'Nama wajib diisi' : null,
+          ),
+          TextFormField(
+            controller: stok,
+            decoration: const InputDecoration(labelText: 'Stok'),
+            keyboardType: TextInputType.number,
+            validator: (v) => int.tryParse(v ?? '') == null || int.parse(v!) < 0
+                ? 'Stok harus bilangan bulat >= 0'
+                : null,
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: () {
+              if (!formKey.currentState!.validate()) return;
+              Navigator.pop(context, {
+                'kode': kode.text.trim(),
+                'nama': nama.text.trim(),
+                'stok': int.parse(stok.text),
+              });
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class MahasiswaPage extends StatefulWidget {
@@ -372,6 +480,26 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
     } finally {
       if (mounted) setState(() => loading = false);
     }
+  }
+
+  Future<void> aksi(Future<void> Function() fn) async {
+    try {
+      await fn();
+      if (!mounted) return;
+      await muat();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> bukaForm() async {
+    final hasil = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(builder: (_) => const MahasiswaFormPage()),
+    );
+    if (hasil == null || !mounted) return;
+    await aksi(() => api.tambah(hasil));
   }
 
   @override
@@ -438,6 +566,133 @@ class _MahasiswaPageState extends State<MahasiswaPage> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: bukaForm,
+        child: const Icon(Icons.add),
+      ),
     );
   }
+}
+
+class MahasiswaFormPage extends StatefulWidget {
+  const MahasiswaFormPage({super.key});
+  @override
+  State<MahasiswaFormPage> createState() => _MahasiswaFormPageState();
+}
+
+class _MahasiswaFormPageState extends State<MahasiswaFormPage> {
+  final formKey = GlobalKey<FormState>();
+  final nim = TextEditingController();
+  final nama = TextEditingController();
+  final prodi = TextEditingController();
+  final fakultas = TextEditingController();
+  final angkatan = TextEditingController(text: '2024');
+  final fotoUrl = TextEditingController();
+
+  @override
+  void dispose() {
+    nim.dispose();
+    nama.dispose();
+    prodi.dispose();
+    fakultas.dispose();
+    angkatan.dispose();
+    fotoUrl.dispose();
+    super.dispose();
+  }
+
+  String? _validasiUrl(String? v) {
+    final text = v?.trim() ?? '';
+    if (text.isEmpty) return null;
+    final uri = Uri.tryParse(text);
+    if (uri == null ||
+        !uri.hasAuthority ||
+        (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return 'URL harus diawali http:// atau https://';
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Tambah Mahasiswa')),
+    body: Form(
+      key: formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Center(
+            child: FotoMahasiswa(
+              fotoUrl: fotoUrl.text,
+              nama: nama.text,
+              size: 84,
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextFormField(
+            controller: nim,
+            decoration: const InputDecoration(labelText: 'NIM'),
+            validator: (v) =>
+                v == null || v.trim().length < 4 ? 'NIM minimal 4 karakter' : null,
+          ),
+          TextFormField(
+            controller: nama,
+            decoration: const InputDecoration(labelText: 'Nama Lengkap'),
+            onChanged: (_) => setState(() {}),
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? 'Nama wajib diisi' : null,
+          ),
+          TextFormField(
+            controller: prodi,
+            decoration: const InputDecoration(labelText: 'Program Studi (Prodi)'),
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? 'Prodi wajib diisi' : null,
+          ),
+          TextFormField(
+            controller: fakultas,
+            decoration: const InputDecoration(labelText: 'Fakultas'),
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? 'Fakultas wajib diisi' : null,
+          ),
+          TextFormField(
+            controller: angkatan,
+            decoration: const InputDecoration(labelText: 'Angkatan'),
+            keyboardType: TextInputType.number,
+            validator: (v) {
+              final tahun = int.tryParse(v ?? '');
+              if (tahun == null || tahun < 1990 || tahun > 2100) {
+                return 'Angkatan harus angka 1990 - 2100';
+              }
+              return null;
+            },
+          ),
+          TextFormField(
+            controller: fotoUrl,
+            decoration: const InputDecoration(
+              labelText: 'URL Gambar / Foto (opsional)',
+              hintText: 'https://contoh.com/foto.jpg',
+            ),
+            keyboardType: TextInputType.url,
+            onChanged: (_) => setState(() {}),
+            validator: _validasiUrl,
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: () {
+              if (!formKey.currentState!.validate()) return;
+              final urlText = fotoUrl.text.trim();
+              Navigator.pop(context, {
+                'nim': nim.text.trim(),
+                'nama': nama.text.trim(),
+                'prodi': prodi.text.trim(),
+                'fakultas': fakultas.text.trim(),
+                'angkatan': int.parse(angkatan.text),
+                'foto_url': urlText.isEmpty ? null : urlText,
+              });
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
